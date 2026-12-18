@@ -1,0 +1,144 @@
+#!/bin/bash
+# cs2inmac: CS2 ning Windows versiyasini Apple Silicon'da Wine orqali ishga tushiradi.
+# Buyruqlar: setup | play [CS2 opsiyalari] | steam | stop | status
+set -euo pipefail
+
+STATE="$HOME/Library/Application Support/cs2InMac"
+ENGINE="$STATE/engine"
+LOGS="$STATE/logs"
+WINE="$ENGINE/Wine/bin/wine"
+WINESERVER="$ENGINE/Wine/bin/wineserver"
+
+# Whisky engine v4.8.11 = Wine 11.19 + DXMT 0.80 + DXVK 1.10.3; 4.8.3 ustiga Steam tarmog'i (TOS) va wineserver tuzatishlari.
+ENGINE_URL="https://github.com/frankea/Whisky/releases/download/v4.8.11/Libraries.tar.gz"
+ENGINE_SHA256="3eaf9e3679942b614ad7360ee99edbdb4fd4e053653d1adefa680b3d4307b852"
+STEAM_URL="https://cdn.cloudflare.steamstatic.com/client/installer/SteamSetup.exe"
+
+export WINEPREFIX="$STATE/prefix"
+export WINEDEBUG=-all
+export WINEMSYNC=1 # prefix'dagi hamma Wine jarayonlari bir xil sync rejimida bo'lishi shart
+export DXVK_ASYNC=1 CEF_DISABLE_SANDBOX=1 STEAM_DISABLE_CEF_SANDBOX=1 # Chromium sandbox Wine'da ishlamaydi
+export DXMT_SHADER_CACHE=1 DXMT_SHADER_CACHE_PATH="$STATE/shader-cache"
+export ROSETTA_ADVERTISE_AVX=1 # Rosetta AVX'ni ko'rsatadi: sinovda CS2 FPS ~+15% (60-70 -> 70-80)
+
+STEAM_EXE='C:\Program Files (x86)\Steam\steam.exe'
+STEAM_DIR="$WINEPREFIX/drive_c/Program Files (x86)/Steam"
+CS2_BIN="$STEAM_DIR/steamapps/common/Counter-Strike Global Offensive/game/bin/win64"
+
+fail() { echo "XATO: $*" >&2; exit 1; }
+step() { echo "==> $*"; }
+free_gb() { df -g "$HOME" | awk 'NR==2 {print $4}'; }
+sha256() { shasum -a 256 "$1" 2>/dev/null | cut -d ' ' -f 1; }
+fetch() { curl --fail --location --proto '=https' --tlsv1.2 --retry 3 --continue-at - --progress-bar -o "$2" "$1"; }
+wine_running() { pgrep -f "cs2InMac/engine/Wine" >/dev/null; }
+cs2_running() { pgrep -f 'win64.cs2[.]exe' >/dev/null; }
+
+cmd_setup() {
+  arch -x86_64 /usr/bin/true 2>/dev/null || fail "Rosetta 2 yo'q: softwareupdate --install-rosetta --agree-to-license"
+  # Ishlayotgan Steam yuklagan DLL'larni ustidan yozish uni yiqitadi.
+  wine_running && fail "Steam/CS2 ishlayapti. Avval: $0 stop"
+  mkdir -p "$STATE" "$LOGS"
+  [ "$(free_gb)" -ge 3 ] || fail "Diskda $(free_gb) GB bo'sh, setup uchun kamida 3 GB kerak"
+  [ -f "$CS2_BIN/cs2.exe" ] || [ "$(free_gb)" -ge 70 ] || echo "Diqqat: $(free_gb) GB bo'sh. Setup o'tadi, lekin CS2 (~60 GB) sig'maydi."
+
+  if [ ! -x "$WINE" ]; then
+    local tgz="$STATE/Libraries.tar.gz"
+    if [ "$(sha256 "$tgz")" != "$ENGINE_SHA256" ]; then
+      step "Wine engine yuklanmoqda (~480 MB, uzilsa qayta ishga tushir, davom etadi)"
+      fetch "$ENGINE_URL" "$tgz"
+      [ "$(sha256 "$tgz")" = "$ENGINE_SHA256" ] || { rm -f "$tgz"; fail "Engine checksum mos kelmadi, fayl o'chirildi"; }
+    fi
+    step "Engine ochilmoqda"
+    local tmp
+    tmp="$(mktemp -d "$STATE/.unpack.XXXXXX")"
+    tar -xzf "$tgz" -C "$tmp" || { rm -rf "$tmp"; fail "Engine'ni ochib bo'lmadi (disk to'lganmi?)"; }
+    rm -rf "$ENGINE"
+    mv "$tmp/Libraries" "$ENGINE"
+    rm -rf "$tmp" "$tgz"
+  fi
+  [ -f "$ENGINE/DXMT/x64/d3d11.dll" ] && [ -f "$ENGINE/DXVK/x64/d3d11.dll" ] || fail "Engine ichida DXMT/DXVK topilmadi"
+
+  if [ ! -f "$WINEPREFIX/drive_c/windows/system32/kernel32.dll" ]; then
+    step "Windows muhiti (prefix) yaratilmoqda (~1 daqiqa)"
+    "$WINE" wineboot --init >>"$LOGS/setup.log" 2>&1 || true
+    "$WINESERVER" -w
+  fi
+
+  if [ ! -f "$STEAM_DIR/steam.exe" ]; then
+    step "Steam o'rnatilmoqda"
+    local installer="$STATE/SteamSetup.exe"
+    rm -f "$installer"
+    fetch "$STEAM_URL" "$installer"
+    [ "$(head -c 2 "$installer")" = "MZ" ] || fail "SteamSetup.exe Windows dasturi emas"
+    "$WINE" "$installer" /S >>"$LOGS/setup.log" 2>&1 || true
+    "$WINESERVER" -w
+    rm -f "$installer"
+  fi
+  [ -f "$STEAM_DIR/steam.exe" ] || fail "Steam o'rnatilmadi, log: $LOGS/setup.log"
+
+  # Steam oynasi (steamwebhelper) faqat DXVK orqali chiziladi, aks holda qora bo'lib qotadi.
+  # cs2.exe esa DXMT (D3D11 -> Metal) oladi. Ikkalasi faqat o'z jarayoniga ta'sir qiladi.
+  step "Grafika marshrutlari sozlanmoqda"
+  cp -f "$ENGINE/DXVK/x64/d3d11.dll" "$ENGINE/DXVK/x64/d3d10core.dll" "$WINEPREFIX/drive_c/windows/system32/"
+  local app dll
+  for app in steamwebhelper.exe:d3d11 steamwebhelper.exe:d3d10core cs2.exe:d3d11 cs2.exe:dxgi cs2.exe:d3d10core; do
+    dll="${app#*:}"
+    "$WINE" reg add "HKCU\\Software\\Wine\\AppDefaults\\${app%%:*}\\DllOverrides" /v "$dll" /d native,builtin /f >>"$LOGS/setup.log" 2>&1 || fail "Registry sozlanmadi, log: $LOGS/setup.log"
+  done
+  "$WINESERVER" -w
+
+  step "Tayyor. Endi: $0 play"
+}
+
+cmd_play() {
+  [ -f "$STEAM_DIR/steam.exe" ] || fail "Avval: $0 setup"
+  cs2_running && { echo "CS2 allaqachon ishlayapti."; return; }
+  mkdir -p "$LOGS" "$STATE/shader-cache"
+
+  if [ ! -f "$CS2_BIN/cs2.exe" ]; then
+    nohup "$WINE" "$STEAM_EXE" -no-cef-sandbox "steam://install/730" >"$LOGS/wine.log" 2>&1 &
+    echo "Steam ochilmoqda. Login qil va CS2 ni o'rnat (~60 GB, hozir $(free_gb) GB bo'sh), keyin qayta: $0 play"
+    return
+  fi
+
+  # CS2 yangilanishi game papkasini tozalashi mumkin, shuning uchun DXMT har safar qayta qo'yiladi.
+  cp -f "$ENGINE/DXMT/x64/d3d11.dll" "$ENGINE/DXMT/x64/dxgi.dll" "$ENGINE/DXMT/x64/d3d10core.dll" "$CS2_BIN/"
+  # -silent: Steam oynasi chizilmaydi, CPU/GPU o'yinga qoladi.
+  nohup "$WINE" "$STEAM_EXE" -no-cef-sandbox -silent -applaunch 730 -novid -console "$@" >"$LOGS/wine.log" 2>&1 &
+  echo "CS2 Steam orqali ishga tushirilmoqda. Birinchi o'yinlarda shader kompilyatsiyasi tufayli qotishlar bo'ladi."
+}
+
+cmd_steam() {
+  [ -f "$STEAM_DIR/steam.exe" ] || fail "Avval: $0 setup"
+  nohup "$WINE" "$STEAM_EXE" -no-cef-sandbox steam://open/main >"$LOGS/wine.log" 2>&1 &
+  echo "Steam oynasi ochilmoqda."
+}
+
+cmd_stop() {
+  [ -x "$WINESERVER" ] && "$WINESERVER" -k 2>/dev/null || true
+  echo "Steam va CS2 to'xtatildi."
+}
+
+check() {
+  local label="$1"
+  shift
+  if "$@" >/dev/null 2>&1; then echo "  [+] $label"; else echo "  [-] $label"; fi
+}
+
+cmd_status() {
+  check "Rosetta 2" arch -x86_64 /usr/bin/true
+  check "Wine engine" test -x "$WINE"
+  check "Windows prefix" test -f "$WINEPREFIX/drive_c/windows/system32/kernel32.dll"
+  check "Steam (prefix ichida)" test -f "$STEAM_DIR/steam.exe"
+  check "CS2" test -f "$CS2_BIN/cs2.exe"
+  echo "  Disk: $(free_gb) GB bo'sh | Loglar: $LOGS"
+}
+
+case "${1:-}" in
+  setup) cmd_setup ;;
+  play) shift; cmd_play "$@" ;;
+  steam) cmd_steam ;;
+  stop) cmd_stop ;;
+  status) cmd_status ;;
+  *) echo "Foydalanish: $0 setup | play [CS2 opsiyalari] | steam | stop | status"; exit 1 ;;
+esac
