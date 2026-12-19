@@ -19,9 +19,15 @@ CS2 ning macOS versiyasi yo'q: Valve 2023-yilda uni faqat Windows va Linux uchun
 - macOS 15 yoki yangisi (faqat macOS 27 da sinalgan, [Ogohlantirishlar](#ogohlantirishlar)ga qara)
 - Rosetta 2: `softwareupdate --install-rosetta --agree-to-license`
 - Taxminan 70 GB bo'sh joy (CS2 ning o'zi ~60 GB)
-- Xcode Command Line Tools, faqat ilovani yig'ish uchun: `xcode-select --install`
+- Xcode Command Line Tools, faqat manba koddan yig'ish uchun: `xcode-select --install`
 
-## Tez boshlash
+## Yuklab olish
+
+1. [Releases](https://github.com/qobulovasror/cs2-in-mac/releases/latest) sahifasidan `CS2InMac-<versiya>.zip` ni yukla, och va `CS2InMac.app` ni Applications papkasiga ko'chir.
+2. Ilovani och. macOS uni tekshira olmaganini aytadi: ilova ad-hoc imzolangan, Apple notarization'idan o'tmagan (buning uchun pullik Apple Developer ID kerak). **System Settings → Privacy & Security** ga kir, pastga tushib **Open Anyway** ni bos. Bu faqat bir marta kerak.
+3. **Sozlash** ni bos: Wine engine va Steam yuklanadi. Keyin **O'ynash** ni bos: Steam'ga kir, CS2 ni o'rnat va O'ynash'ni qayta bos.
+
+## Tez boshlash (manba koddan)
 
 ```bash
 git clone https://github.com/qobulovasror/cs2-in-mac.git
@@ -100,7 +106,7 @@ GPU yuklamasi taxminan 80% bo'ldi va 1 soat 45 daqiqalik seansda qizib sekinlash
 ```
 cs2inmac            launcher skript (bash)
 app/CS2InMac.swift  skript ustidagi SwiftUI ilova
-app/build.sh        app/build/CS2InMac.app ni swiftc bilan yig'adi (Xcode shart emas)
+app/build.sh        app/build/CS2InMac.app va release zip'ini yig'adi (Xcode shart emas)
 docs/research.md    loyihadan oldingi tahlil
 ```
 
