@@ -1,129 +1,117 @@
-# CS2 Mac'da: GameToMac research xulosalari
+# cs2-in-mac
 
-_Sana: 2026-12-06_
+Run the Windows version of **Counter-Strike 2** on Apple Silicon Macs. A small launcher (one bash script and a SwiftUI app) on top of Wine, DXMT and DXVK.
 
-## Qisqa javob
+**English** · [O'zbekcha](README.uz.md)
 
-- **Ha, CS2 ning rasmiy Mac versiyasi yo'q.** Valve 2023-yilda CS2 faqat 64-bitli Windows va Linux uchun chiqishini aytgan. Sababi: Mac o'yinchilari CS:GO auditoriyasining 1% dan kamini tashkil qilgan. 2026-yilda ham Mac versiyasi yo'q va Valve reja e'lon qilmagan.
-- **GameToMac CS2 ning Mac'ga ko'chirilgan versiyasi (port) emas.** U Windows versiyasini Mac'da ishga tushiradigan moslik qatlami (compatibility layer). Yondashuv yangi emas, CrossOver va Whisky ham shunday ishlaydi.
+> [!WARNING]
+> **Unofficial project.** Not affiliated with or endorsed by Valve or Apple. Valve does not support CS2 on macOS. You run it through Wine at your own risk. Read [Warnings](#warnings) before playing on an account you care about.
 
----
+<p align="center"><img src="docs/images/app.png" width="460" alt="CS2InMac app window"></p>
 
-## 1. GameToMac nima
+## Why
 
-| | |
-|---|---|
-| Muallif | Marc Ibrahim. Mustaqil loyiha, sentyabr 2026 da chiqqan |
-| Talablar | Faqat Apple Silicon (M1 va yangisi), macOS 26+, CS2 uchun ~85 GB joy. Intel Mac qo'llab-quvvatlanmaydi |
-| Narx | 7 kun bepul, birinchi o'yinni ochgandan boshlanadi, karta so'ralmaydi. Keyin Pro obuna (oylik/yillik). Narx faqat ilova ichida ko'rinadi, obuna o'zi yangilanib turadi |
-| O'yinlar | ~28 ta: CS2, AoE IV, RDR2, Spider-Man 2, Cities: Skylines 2 va boshqalar |
-| CS2 FPS | Muallif 120–150 FPS deydi. Bu uning o'z da'vosi, mustaqil tekshirilmagan |
-| Hisob | O'z Steam akkaunting bilan kirasan. CS2 bepul, ilova o'yin sotmaydi |
+CS2 has no macOS build: in 2023 Valve released it for Windows and Linux only. This project runs the Windows build through a compatibility layer, the same idea as CrossOver or Whisky, reduced to one script and one window. Every download is pinned and every setting is visible in the script.
 
-## 2. Qanday ishlaydi (texnik)
+## Requirements
 
-```
-CS2.exe (Windows, x86_64, DirectX 11)
-   │
-   ├─ Rosetta 2 ───────► Intel (x86_64) kodini ARM64 ga tarjima qiladi (macOS ichida bor)
-   ├─ Wine ────────────► Windows API chaqiruvlarini macOS chaqiruvlariga aylantiradi
-   ├─ D3DMetal / DXMT ─► DirectX → Metal (Apple GPU)
-   └─ Steam (Windows client) shu muhit ichida ochiladi → CS2 o'rnatiladi
-```
+- Apple Silicon Mac (M1 or newer)
+- macOS 15 or newer (only macOS 27 has been tested, see [Warnings](#warnings))
+- Rosetta 2: `softwareupdate --install-rosetta --agree-to-license`
+- About 70 GB of free disk space (CS2 alone is ~60 GB)
+- Xcode Command Line Tools, only to build the app: `xcode-select --install`
 
-- Saytda texnologiya nomi umuman aytilmagan. Lekin forumdagi foydalanuvchi va muallifning o'z postlari Wine asosida ekanini ko'rsatadi: muallif natijasini CrossOver bilan solishtiradi, "AI bilan Wine'ni tuzatdim" deydi.
-- Sozlash paytida "component license"ni ko'rib chiqish so'raladi. Taxminan bu Apple'ning D3DMetal litsenziyasi (Game Porting Toolkit tarkibida), lekin tasdiqlanmagan.
-- **Asosiy farqi — har bir o'yin uchun tayyor "retsept".** Unga sozlamalar, DLL override'lar, ishga tushirish parametrlari va patch'lar kiradi. Muallif bu tuzatishlarni AI (GPT-6 Astra) yordamida tez tayyorlayotganini aytadi. Masalan, AoE IV CrossOver'da ~8 FPS bergan bo'lsa, uniki 70–150 FPS bermoqda (bu ham muallifning da'vosi).
-
-## 3. Risklar
-
-**Saytdagi ogohlantiruvchi belgilar:**
-- Kompaniya nomi, manzil, kontakt, Terms va Privacy Policy yo'q. Pastki qismida faqat "An independent project" deb yozilgan.
-- Domen yangi va egasi WHOIS'da yashirilgan. ScamAdviser o'rtacha baho bergan.
-- Steam'ga uning muhiti ichida kirasan. Nazariy jihatdan bu muhitni ilova to'liq nazorat qiladi.
-
-Firibgarlik belgisi topilmadi: "bepul CS2" yoki anti-cheat'ni chetlab o'tish kabi va'dalar yo'q, forumda "ishlayapti" degan foydalanuvchi bor. Lekin hech qanday kafolat ham yo'q.
-
-**Anti-cheat va platforma:**
-- **VAC:** o'zgartirilmagan CS2 ni Wine orqali o'ynashda ban riski past deb hisoblanadi, lekin Valve buni rasman kafolatlamagan.
-- **FACEIT:** kernel darajasidagi anti-cheat, bu usullarning birortasida ishlamaydi.
-- **Rosetta 2:** Apple macOS 27 dan keyin Rosetta'ni faqat ba'zi eski o'yinlar uchun qoldirishini aytgan (WWDC 2025). Bu butun yo'nalish uchun uzoq muddatli risk. (Xotiradan yozilgan, research davomida qayta tekshirilmagan.)
-
-**Sinab ko'rsang:**
-1. Steam Guard Mobile Authenticator'ni yoq. Qimmat skin inventaring bo'lsa, ayniqsa ehtiyot bo'l.
-2. Ochishdan oldin ilovaning imzosini tekshir:
-   ```bash
-   codesign -dv --verbose=4 /Applications/GameToMac.app
-   spctl -a -vv /Applications/GameToMac.app   # "accepted, source=Notarized Developer ID" chiqishi kerak
-   ```
-   Agar "rejected" chiqsa yoki imzo yo'q bo'lsa, ochma.
-
-## 4. Mac'da CS2 o'ynashning boshqa yo'llari
-
-| Usul | Izoh |
-|---|---|
-| **CrossOver** (CodeWeavers) | Pullik, trial bor. CS2 D3DMetal bilan "Runs Well" bahosini olgan (CrossOver 26.3). Eng ishonchli va qonuniy variant |
-| **GameToMac** | Obuna. Har bir o'yin uchun tayyor sozlama, lekin kompaniya noma'lum |
-| **Bepul wrapper'lar** | Kegworks hali ishlab chiqilmoqda. Whisky 2025-yildan beri to'xtagan |
-| **Bulutli o'yin** (GeForce NOW va h.k.) | Mac'ga hech narsa o'rnatilmaydi. Ping eng yaqin serverga bog'liq |
-| **Boot Camp** | Faqat Intel Mac'larda: Windows'ning o'zi o'rnatiladi |
-
-## 5. Shunday dasturni yaratish mumkinmi?
-
-**Ha, texnik jihatdan mumkin**, kerakli qismlarning hammasi mavjud:
-
-| Qatlam | Nima bilan | Litsenziya |
-|---|---|---|
-| CPU tarjimasi | Rosetta 2 | macOS ichida, bepul |
-| Windows API | Wine (CrossOver'ning Wine manba kodi ochiq, Gcenx build'lari bor) | LGPL: ilovaga qo'shish mumkin, lekin o'zgartirishlar manba kodini ochish shart |
-| DirectX → Metal | D3DMetal (Apple GPTK) | Apple'ning yopiq litsenziyasi: o'zing tarqata olmaysan, foydalanuvchi Apple'dan o'zi yuklab olishi kerak |
-| | DXMT, DXVK + MoltenVK | Ochiq kod |
-| Launcher UI | Swift / SwiftUI | — |
-| O'yin retseptlari | JSON: env, DLL override, launch flag | O'zingniki |
-
-**Minimal versiya (MVP) bosqichlari:** Wine build olish → prefix yaratish → Windows Steam o'rnatish → D3DMetal yoki DXMT ulash → CS2 ni ishga tushirish → hammasini bitta SwiftUI tugma ortiga yashirish. Bu bir necha kunlik ish.
-
-**Haqiqiy qiyinchilik MVP emas.** Qiyini — har bir o'yinning crash va grafik bug'larini tuzatish, keyin macOS, Steam yoki o'yin yangilanganda sinib qolgan narsalarni qayta tuzatib turish. Bu to'xtovsiz maintenance. GameToMac aynan shu yerda AI yordamida tezlik bilan yutmoqda.
-
-**Biznes va huquqiy jihatlar:**
-- **Raqobat:** asosiy raqib CrossOver, u Wine'ni rivojlantirishni moliyalashtiradi. Whisky muallifi loyihani "CrossOver savdosiga zarar beradi" deb to'xtatgan, ya'ni hamjamiyat bu masalaga sezgir.
-- **Litsenziya:** LGPL talablariga rioya qilish kerak, D3DMetal'ni o'zing tarqatma, Valve va o'yin logolarini brend sifatida ishlatma.
-
-## 6. Nima qilish mumkin
-
-1. **Shunchaki o'ynash.** Eng xavfsiz yo'l — CrossOver trial yoki bulutli o'yin. GameToMac'ni sinasang, yuqoridagi tekshiruvlarni qil.
-2. **O'rganish loyihasi.** O'z wrapper'ingni yasash Wine, Metal va macOS ichki tuzilishini chuqur o'rgatadi.
-3. **Mahsulot.** Hamma o'yinlarni emas, tor bir yo'nalishni tanlash: masalan bir janrdagi o'yinlar uchun tez tuzatishlar yoki o'zbek/rus auditoriyasi. Yoki Wine'ning o'ziga hissa qo'shish.
-
----
-
-## 7. Bizning launcher: `cs2inmac`
+## Quick start
 
 ```bash
-./cs2inmac setup    # Wine engine (~480 MB) + Windows prefix + Steam
-./cs2inmac play     # Steam'ni ochadi; CS2 bo'lmasa o'rnatishni taklif qiladi, bo'lsa ishga tushiradi
-./cs2inmac steam    # Steam oynasini ochadi (sozlamalar uchun)
-./cs2inmac stop     # hamma Wine jarayonlarini to'xtatadi
-./cs2inmac status   # nima o'rnatilgan, nima yo'q
+git clone https://github.com/qobulovasror/cs2-in-mac.git
+cd cs2-in-mac
+./cs2inmac setup   # Wine engine (~480 MB), Windows prefix, Steam
+./cs2inmac play    # first run: log in to Steam and install CS2, then run play again
 ```
 
-Stek: Whisky engine v4.8.11 (Wine 11.19 + DXMT 0.80 + DXVK 1.10.3), SHA-256 bilan tekshiriladi.
-`ROSETTA_ADVERTISE_AVX=1` yoqilgan: M1 Pro'da botlar bilan sinovda FPS 60–70 dan 70–80 ga oshdi.
-Grafika har bir jarayon uchun alohida yo'naltiriladi: `cs2.exe` → DXMT → Metal, Steam UI (`steamwebhelper.exe`) → DXVK → MoltenVK → Metal.
-Steam oynasining qotib qolishi va qora ekrani shu bilan hal bo'ladi. G'oyalar [Vaelos](https://github.com/0xzcr/rawr-silicon) (MIT) va [cs2kit](https://github.com/piwas-21/cs2-apple-silicon) hujjatlaridan olingan.
+Or build the app and use buttons instead:
 
-**Mac ilova:** `app/build.sh` → `app/build/CS2InMac.app` (Xcode shart emas, faqat Command Line Tools).
-Oynada Setup/Play/Steam/Stop tugmalari, holat ro'yxati va log bor. Ichida shu skript ishlaydi; skript o'zgarsa qayta yig'.
+```bash
+./app/build.sh
+open app/build/CS2InMac.app
+```
 
-Hammasi `~/Library/Application Support/cs2InMac` ichida saqlanadi. To'liq o'chirish uchun shu papkani o'chirish kifoya.
+### Commands
 
----
+| Command | What it does |
+|---|---|
+| `setup` | Downloads the Wine engine (SHA-256 checked), creates the Windows prefix, installs Steam and sets up graphics routing. Safe to run again. |
+| `play [options]` | Starts CS2 through Steam with the Steam window hidden. If CS2 is not installed, opens Steam's install dialog. Extra options go to CS2. |
+| `steam` | Opens the Steam window (settings, friends, updates). |
+| `stop` | Stops Steam, CS2 and every Wine process of this prefix. |
+| `status` | Shows what is installed. |
 
-## Manbalar
+The app has the same actions as buttons. Buttons follow the current state, a double click cannot start the game twice, stopping during a game asks for confirmation, and quitting during setup asks first.
 
-- [GameToMac — CS2 sahifasi](https://www.gametomac.com/games/counter-strike-2-mac) · [Supported games](https://www.gametomac.com/games)
-- [Marc Ibrahim: CS2 on GameToMac (X)](https://x.com/marc_ibrahim/status/2098133864656851431) · [Launch post (X)](https://x.com/marc_ibrahim/status/2101329613192393120) · [AoE IV vs CrossOver (X)](https://x.com/marc_ibrahim/status/2096365209111724235)
-- [ScamAdviser — gametomac.com](https://www.scamadviser.com/check-website/gametomac.com) · [InsideMacGames forum](https://www.insidemacgames.com/forum/thread-32737-lastpost.html) · [chatgate.ai review](https://chatgate.ai/post/gametomac)
-- [MacRumors — Valve: CS2 macOS yo'q](https://www.macrumors.com/2023/10/10/valve-confirms-counter-strike-2-no-macos/) · [Neowin](https://www.neowin.net/news/valve-confirms-no-plans-to-release-counter-strike-2-for-macos-citing-low-user-base/) · [HotHardware](https://hothardware.com/news/no-cs2-on-macos)
-- [cs2-apple-silicon — VAC findings (GitHub)](https://github.com/piwas-21/cs2-apple-silicon/blob/main/research/steam-vac-findings.md) · [CrossOver (Wikipedia)](https://en.wikipedia.org/wiki/CrossOver_(software)) · [AppleGamingWiki — CS2](https://www.applegamingwiki.com/wiki/Counter-Strike_2)
-- [MacRumors — Whisky to'xtadi](https://macrumors.com/2025/04/23/whisky-ends-mac-gaming-tool-crossover) · [9to5Mac](https://9to5mac.com/2025/04/23/running-windows-games-on-mac-just-got-more-expensive/)
+<p align="center"><img src="docs/images/ingame.jpg" width="720" alt="CS2 running on a MacBook Pro M1 Pro"></p>
+
+## How it works
+
+<p align="center"><img src="docs/images/architecture.svg" width="680" alt="Architecture: cs2.exe draws through DXMT, the Steam window through DXVK and MoltenVK, both to Metal"></p>
+
+- **Rosetta 2** translates x86_64 code to ARM64.
+- **Wine 11.19** implements the Windows API. The build comes from the [Whisky engine](https://github.com/frankea/Whisky) (v4.8.11), which is based on CrossOver's Wine sources.
+- **cs2.exe** draws through **DXMT** (Direct3D 11 → Metal).
+- **The Steam window** (`steamwebhelper.exe`, Chromium) can't draw on DXMT, so it uses **DXVK → MoltenVK → Metal**.
+- The routing is per process: Wine `AppDefaults` DLL overrides, with DXMT's DLLs next to `cs2.exe` and DXVK's DLLs in `system32`.
+- `ROSETTA_ADVERTISE_AVX=1` lets CS2 use its AVX code paths. In testing it raised FPS by about 15%.
+- DXMT keeps a shader cache, so the stutter from the first smoke or molotov happens only once.
+
+Everything lives in `~/Library/Application Support/cs2InMac`. Delete that folder to uninstall completely.
+
+## Performance
+
+MacBook Pro M1 Pro (8 CPU / 14 GPU cores, 16 GB RAM), 1512×982, all settings Low, practice with bots:
+
+| Situation | FPS |
+|---|---|
+| Calm | 70–80 |
+| Heavy fights (smokes, molotovs) | drops to about 30–40 (measured before the AVX change) |
+
+GPU load was around 80% and there was no thermal throttling in a 1 h 45 min session. Translation overhead is the limit, so don't expect native-level performance.
+
+## Warnings
+
+- **No affiliation.** Counter-Strike, Steam and VAC are trademarks of Valve Corporation. Apple, Mac, Metal and Rosetta are trademarks of Apple Inc. This project is not connected to either company.
+- **VAC.** The launcher does not touch CS2's own files or memory and does not use `-insecure`. It only adds DXMT's `d3d11.dll`, `dxgi.dll` and `d3d10core.dll` to `game/bin/win64`, because that is how Wine gives DXMT to `cs2.exe` only. Running unmodified CS2 through Wine is generally considered low risk, but Valve gives no guarantee. If your inventory is valuable, weigh that risk.
+- **FACEIT** and other kernel-level anti-cheats do not work under Wine.
+- **Tested on one machine only:** MacBook Pro M1 Pro, macOS 27. Other Macs and macOS versions are untested. Reports are welcome in Issues.
+- **Rosetta 2's future.** Apple has announced that after macOS 27 Rosetta 2 will remain only for a limited set of older games. This project depends on it.
+- **Your Steam login** happens inside the Wine prefix, the same way as on Windows. The launcher never sees your credentials. `setup` downloads only two files: the Wine engine from GitHub (SHA-256 pinned) and `SteamSetup.exe` from Valve's CDN.
+- **No warranty.** See [LICENSE](LICENSE).
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| Steam stuck at "Update complete, launching Steam…" | `./cs2inmac stop`, then `./cs2inmac play` |
+| Steam window froze after closing it with the red button | `./cs2inmac stop`. Close Steam with `stop` (or the app's Stop button) |
+| Stutter on the first smoke or molotov | Shader compilation. It happens once and is cached afterwards |
+| Something else | `./cs2inmac status`, logs in `~/Library/Application Support/cs2InMac/logs` |
+
+## Project layout
+
+```
+cs2inmac            launcher script (bash)
+app/CS2InMac.swift  SwiftUI app around the script
+app/build.sh        builds app/build/CS2InMac.app with swiftc (no Xcode needed)
+docs/research.md    background research before the project (Uzbek)
+```
+
+## Credits
+
+- [Wine](https://www.winehq.org) and CodeWeavers' [CrossOver](https://www.codeweavers.com/crossover) sources
+- [Whisky engine](https://github.com/frankea/Whisky) by frankea: the prebuilt Wine + DXMT + DXVK bundle
+- [DXMT](https://github.com/3Shain/dxmt), [DXVK](https://github.com/doitsujin/dxvk), [MoltenVK](https://github.com/KhronosGroup/MoltenVK)
+- Idea of per-process Direct3D routing: [Vaelos / rawr-silicon](https://github.com/0xzcr/rawr-silicon)
+- Notes on `-no-cef-sandbox`, launching through Steam and VAC: [cs2-apple-silicon](https://github.com/piwas-21/cs2-apple-silicon) (ideas from its docs, no code copied)
+
+## License
+
+[MIT](LICENSE). It covers this repository's code only. Wine, DXMT, DXVK, MoltenVK and Steam keep their own licenses. They are not shipped here; `setup` downloads them from their official sources.
