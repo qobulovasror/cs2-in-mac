@@ -139,6 +139,7 @@ final class Launcher {
 
 struct ContentView: View {
     let launcher: Launcher
+    @AppStorage("showLog") private var showLog = false
 
     private var state: (text: String, color: Color) {
         if launcher.cs2Running { return ("CS2 ishlayapti", .green) }
@@ -192,7 +193,13 @@ struct ContentView: View {
                 .padding(4)
             }
 
-            DisclosureGroup("Log") {
+            // DisclosureGroup emas: u ochilishda fokusni olib, ramkani noto'g'ri joyda chizadi.
+            Button { showLog.toggle() } label: {
+                Label("Log", systemImage: showLog ? "chevron.down" : "chevron.right")
+            }
+            .buttonStyle(.plain)
+
+            if showLog {
                 ScrollView {
                     Text(launcher.log)
                         .font(.system(.caption, design: .monospaced))
