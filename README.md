@@ -19,9 +19,17 @@ CS2 has no macOS build: in 2023 Valve released it for Windows and Linux only. Th
 - macOS 15 or newer (only macOS 27 has been tested, see [Warnings](#warnings))
 - Rosetta 2: `softwareupdate --install-rosetta --agree-to-license`
 - About 70 GB of free disk space (CS2 alone is ~60 GB)
-- Xcode Command Line Tools, only to build the app: `xcode-select --install`
+- Xcode Command Line Tools, only to build from source: `xcode-select --install`
 
-## Quick start
+## Download
+
+1. Download `CS2InMac-<version>.zip` from [Releases](https://github.com/qobulovasror/cs2-in-mac/releases/latest), unzip it and move `CS2InMac.app` to Applications.
+2. Open it. macOS will say it could not verify the app: it is ad-hoc signed, not notarized (that needs a paid Apple Developer ID). Go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. You need to do this only once.
+3. Press **Sozlash** (Setup): it downloads the Wine engine and Steam. Then press **O'ynash** (Play): log in to Steam, install CS2 and press O'ynash again.
+
+The app's labels are in Uzbek: **O'ynash** = Play, **Steam oynasi** = Steam window, **To'xtatish** = Stop, **Sozlash / Qayta sozlash** = Setup / Re-run setup, **Holat** = Status.
+
+## Quick start (from source)
 
 ```bash
 git clone https://github.com/qobulovasror/cs2-in-mac.git
@@ -100,7 +108,7 @@ GPU load was around 80% and there was no thermal throttling in a 1 h 45 min sess
 ```
 cs2inmac            launcher script (bash)
 app/CS2InMac.swift  SwiftUI app around the script
-app/build.sh        builds app/build/CS2InMac.app with swiftc (no Xcode needed)
+app/build.sh        builds app/build/CS2InMac.app and the release zip (no Xcode needed)
 docs/research.md    background research before the project (Uzbek)
 ```
 
